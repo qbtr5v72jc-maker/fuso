@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Fuso Horário</title>
+
+  <!-- PWA: tudo inline, sem arquivos externos -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="Fuso" />
+  <meta name="theme-color" content="#000000" />
+
+  <!-- Ícone inline como data URI — funciona sem arquivos externos -->
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='114' fill='%23000'/%3E%3Ccircle cx='256' cy='256' r='210' fill='none' stroke='%23fff' stroke-width='14'/%3E%3Crect x='248' y='62' width='16' height='44' rx='8' fill='%23fff'/%3E%3Crect x='248' y='406' width='16' height='44' rx='8' fill='%23fff'/%3E%3Crect x='406' y='248' width='44' height='16' rx='8' fill='%23fff'/%3E%3Crect x='62' y='248' width='44' height='16' rx='8' fill='%23fff'/%3E%3Crect x='126' y='74' width='12' height='32' rx='6' fill='%23fff' transform='rotate(-60 132 90)'/%3E%3Crect x='374' y='74' width='12' height='32' rx='6' fill='%23fff' transform='rotate(60 380 90)'/%3E%3Crect x='420' y='160' width='12' height='32' rx='6' fill='%23fff' transform='rotate(30 426 176)'/%3E%3Crect x='420' y='320' width='12' height='32' rx='6' fill='%23fff' transform='rotate(-30 426 336)'/%3E%3Crect x='374' y='406' width='12' height='32' rx='6' fill='%23fff' transform='rotate(60 380 422)'/%3E%3Crect x='126' y='406' width='12' height='32' rx='6' fill='%23fff' transform='rotate(-60 132 422)'/%3E%3Crect x='80' y='320' width='12' height='32' rx='6' fill='%23fff' transform='rotate(30 86 336)'/%3E%3Crect x='80' y='160' width='12' height='32' rx='6' fill='%23fff' transform='rotate(-30 86 176)'/%3E%3Cline x1='256' y1='256' x2='174' y2='154' stroke='%23fff' stroke-width='18' stroke-linecap='round'/%3E%3Cline x1='256' y1='256' x2='336' y2='148' stroke='%23fff' stroke-width='12' stroke-linecap='round'/%3E%3Ccircle cx='256' cy='256' r='12' fill='%23fff'/%3E%3C/svg%3E" />
+
+  <!-- Manifest inline via data URI -->
+  <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Fuso%20Hor%C3%A1rio%22%2C%22short_name%22%3A%22Fuso%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23000000%22%2C%22theme_color%22%3A%22%23000000%22%7D" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px); }
+    html, body { background: #000; color: #fff; font-family: -apple-system, "SF Pro Display", BlinkMacSystemFont, sans-serif; min-height: 100vh; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+    #app { max-width: 390px; margin: 0 auto; padding-top: calc(56px + var(--safe-top)); padding-bottom: calc(32px + var(--safe-bottom)); }
+
+    .header { display: flex; justify-content: space-between; align-items: center; padding: 0 20px 8px; }
+    .title { font-size: 34px; font-weight: 700; letter-spacing: -0.5px; }
+    .live-badge { display: flex; align-items: center; gap: 5px; }
+    .live-dot { width: 6px; height: 6px; border-radius: 50%; background: #30D158; }
+    .live-label { font-size: 13px; color: #30D158; }
+    .btn-agora { background: none; border: none; color: #FF9F0A; font-size: 17px; cursor: pointer; font-family: inherit; padding: 0; }
+
+    .sep { height: 0.5px; background: #2C2C2E; margin: 0 20px; }
+    .sep-full { height: 0.5px; background: #2C2C2E; }
+
+    .source { padding: 16px 20px 20px; }
+    .city-btn { background: none; border: none; cursor: pointer; padding: 0; display: flex; align-items: center; gap: 6px; margin-bottom: 16px; }
+    .city-name { font-size: 22px; font-weight: 300; color: #fff; }
+    .city-change { font-size: 13px; color: #636366; }
+
+    .big-time { font-size: 80px; font-weight: 100; letter-spacing: -4px; font-variant-numeric: tabular-nums; line-height: 1; color: #fff; text-align: center; margin-bottom: 22px; }
+    .colon { color: #3A3A3C; }
+
+    .sliders { display: flex; flex-direction: column; gap: 12px; }
+    .slider-row { display: flex; align-items: center; gap: 12px; }
+    .slider-label { font-size: 12px; color: #636366; width: 28px; text-align: right; flex-shrink: 0; }
+    .slider-track { flex: 1; height: 28px; position: relative; display: flex; align-items: center; cursor: pointer; touch-action: none; }
+    .track-bg { position: absolute; left: 0; right: 0; height: 3px; border-radius: 2px; background: #2C2C2E; }
+    .track-fill { position: absolute; left: 0; height: 3px; border-radius: 2px; background: #fff; }
+    .track-thumb { position: absolute; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,0.5); transform: translateX(-50%); }
+
+    .target-row { padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+    .target-left { flex: 1; min-width: 0; padding-right: 16px; }
+    .target-meta { font-size: 15px; color: #636366; margin-bottom: 3px; }
+    .target-city-row { display: flex; align-items: center; gap: 6px; }
+    .target-city { font-size: 32px; font-weight: 300; color: #fff; letter-spacing: -0.3px; }
+    .target-time { font-size: 64px; font-weight: 100; letter-spacing: -3px; font-variant-numeric: tabular-nums; line-height: 1; color: #FF9F0A; flex-shrink: 0; }
+
+    .presets-title { font-size: 13px; color: #636366; text-transform: uppercase; letter-spacing: 0.05em; padding: 20px 20px 6px; }
+    .preset-row { padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+    .preset-left { flex: 1; min-width: 0; padding-right: 16px; }
+    .preset-label { font-size: 14px; color: #636366; margin-bottom: 2px; }
+    .preset-src { font-size: 28px; font-weight: 300; letter-spacing: -0.5px; color: #8E8E93; }
+    .preset-right { text-align: right; flex-shrink: 0; }
+    .preset-day { font-size: 14px; color: #636366; margin-bottom: 2px; min-height: 18px; }
+    .preset-tgt { font-size: 44px; font-weight: 100; letter-spacing: -2px; font-variant-numeric: tabular-nums; line-height: 1; color: #fff; }
+
+    #sheet { display: none; position: fixed; inset: 0; background: #000; z-index: 300; flex-direction: column; }
+    #sheet.open { display: flex; }
+    .sheet-header { display: flex; justify-content: space-between; align-items: center; padding: 56px 20px 12px; }
+    .sheet-title { color: #fff; font-size: 17px; font-weight: 600; }
+    .sheet-cancel { background: #1C1C1E; border: none; color: #fff; font-size: 15px; font-weight: 500; border-radius: 20px; padding: 7px 16px; cursor: pointer; font-family: inherit; }
+    #sheet-search { width: 100%; background: #1C1C1E; border: none; border-radius: 10px; padding: 9px 14px; color: #fff; font-size: 17px; outline: none; font-family: inherit; }
+    #sheet-list { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .sheet-item { padding: 14px 20px; border-bottom: 0.5px solid #2C2C2E; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+    .sheet-item-city { color: #fff; font-size: 17px; }
+    .sheet-item-label { color: #636366; font-size: 13px; margin-top: 1px; }
+    .sheet-dot { width: 8px; height: 8px; border-radius: 50%; background: #FF9F0A; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <div class="title">Fuso Horário</div>
+    <div id="header-right"></div>
+  </div>
+  <div class="sep"></div>
+  <div class="source">
+    <button class="city-btn" id="src-btn">
+      <span class="city-name" id="src-city">Bangkok</span>
+      <span class="city-change">› trocar</span>
+    </button>
+    <div class="big-time">
+      <span id="display-h">00</span><span class="colon">:</span><span id="display-m">00</span>
+    </div>
+    <div class="sliders">
+      <div class="slider-row">
+        <span class="slider-label">hora</span>
+        <div class="slider-track" id="slider-h">
+          <div class="track-bg"></div>
+          <div class="track-fill" id="fill-h" style="width:0%"></div>
+          <div class="track-thumb" id="thumb-h" style="left:0%"></div>
+        </div>
+      </div>
+      <div class="slider-row">
+        <span class="slider-label">min</span>
+        <div class="slider-track" id="slider-m">
+          <div class="track-bg"></div>
+          <div class="track-fill" id="fill-m" style="width:0%"></div>
+          <div class="track-thumb" id="thumb-m" style="left:0%"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="sep-full"></div>
+  <div class="target-row" id="tgt-btn">
+    <div class="target-left">
+      <div class="target-meta" id="tgt-meta"></div>
+      <div class="target-city-row">
+        <span class="target-city" id="tgt-city">São Paulo</span>
+        <span class="city-change">› trocar</span>
+      </div>
+    </div>
+    <div class="target-time" id="tgt-time">00:00</div>
+  </div>
+  <div class="sep-full"></div>
+  <div class="presets-title" id="presets-title"></div>
+  <div id="presets-list"></div>
+  <div class="sep-full"></div>
+</div>
+
+<div id="sheet">
+  <div class="sheet-header">
+    <button class="sheet-cancel" id="sheet-cancel">Cancelar</button>
+    <span class="sheet-title">Cidade</span>
+    <div style="width:80px"></div>
+  </div>
+  <div style="padding:0 16px 10px">
+    <input id="sheet-search" placeholder="Buscar" autocomplete="off" />
+  </div>
+  <div id="sheet-list"></div>
+</div>
+
+<script>
+const TZ=[{city:"São Paulo",label:"Brasil",tz:"America/Sao_Paulo"},{city:"Bangkok",label:"Tailândia",tz:"Asia/Bangkok"},{city:"London",label:"Reino Unido",tz:"Europe/London"},{city:"New York",label:"EUA",tz:"America/New_York"},{city:"Los Angeles",label:"EUA (Oeste)",tz:"America/Los_Angeles"},{city:"Paris",label:"França",tz:"Europe/Paris"},{city:"Tokyo",label:"Japão",tz:"Asia/Tokyo"},{city:"Seoul",label:"Coreia do Sul",tz:"Asia/Seoul"},{city:"Shanghai",label:"China",tz:"Asia/Shanghai"},{city:"Dubai",label:"Emirados Árabes",tz:"Asia/Dubai"},{city:"Mumbai",label:"Índia",tz:"Asia/Kolkata"},{city:"Sydney",label:"Austrália",tz:"Australia/Sydney"},{city:"Lisbon",label:"Portugal",tz:"Europe/Lisbon"},{city:"Buenos Aires",label:"Argentina",tz:"America/Argentina/Buenos_Aires"},{city:"Berlin",label:"Alemanha",tz:"Europe/Berlin"},{city:"Singapore",label:"Singapura",tz:"Asia/Singapore"},{city:"Moscow",label:"Rússia",tz:"Europe/Moscow"},{city:"Toronto",label:"Canadá",tz:"America/Toronto"}];
+const PRESETS=[{label:"Manhã cedo",h:7,m:0},{label:"Almoço",h:12,m:0},{label:"Fim de tarde",h:17,m:0},{label:"Noite",h:20,m:0},{label:"Meia-noite",h:0,m:0}];
+
+let srcTz="Asia/Bangkok",tgtTz="America/Sao_Paulo",custom=null,sheetTarget=null,liveTimer=null;
+const pad=n=>String(n).padStart(2,"0");
+
+function offsetMins(tz){const s=new Date().toLocaleString("en-US",{timeZone:tz,timeZoneName:"shortOffset"});const m=s.match(/GMT([+-])(\d+)(?::(\d+))?/);if(!m)return 0;return(m[1]==="+"?1:-1)*(parseInt(m[2])*60+(m[3]?parseInt(m[3]):0));}
+function getHM(tz){const s=new Date().toLocaleTimeString("en-US",{timeZone:tz,hour:"2-digit",minute:"2-digit",hour12:false});const[h,m]=s.split(":").map(Number);return{h:h%24,m};}
+function toTgt(h,m,sTz,tTz){const diff=offsetMins(tTz)-offsetMins(sTz);const t=((h*60+m+diff)%1440+1440)%1440;return{h:Math.floor(t/60),m:t%60};}
+function hrsLbl(sTz,tTz){const d=offsetMins(tTz)-offsetMins(sTz);const s=d>=0?"+":"−";const a=Math.abs(d);return(a%60===0)?`${s}${Math.floor(a/60)}HRS`:`${s}${Math.floor(a/60)}H${a%60}`;}
+function dayStr(h,m,sTz,tTz){const t=h*60+m+offsetMins(tTz)-offsetMins(sTz);return t<0?"Ontem":t>=1440?"Amanhã":"Hoje";}
+function cur(){return custom??getHM(srcTz);}
+function setSlider(w,v,max){const p=(v/max)*100;document.getElementById(`fill-${w}`).style.width=p+"%";document.getElementById(`thumb-${w}`).style.left=p+"%";}
+
+function render(){
+  const{h,m}=cur();
+  const tgt=toTgt(h,m,srcTz,tgtTz);
+  const si=TZ.find(t=>t.tz===srcTz),ti=TZ.find(t=>t.tz===tgtTz);
+  const hr=document.getElementById("header-right");
+  if(custom){hr.innerHTML=`<button class="btn-agora" id="ba">Agora</button>`;document.getElementById("ba").onclick=()=>{custom=null;startLive();render();};}
+  else hr.innerHTML=`<div class="live-badge"><div class="live-dot"></div><span class="live-label">ao vivo</span></div>`;
+  document.getElementById("src-city").textContent=si.city;
+  document.getElementById("display-h").textContent=pad(h);
+  document.getElementById("display-m").textContent=pad(m);
+  setSlider("h",h,23);setSlider("m",m,59);
+  document.getElementById("tgt-meta").textContent=`${dayStr(h,m,srcTz,tgtTz)}, ${hrsLbl(srcTz,tgtTz)}`;
+  document.getElementById("tgt-city").textContent=ti.city;
+  document.getElementById("tgt-time").textContent=`${pad(tgt.h)}:${pad(tgt.m)}`;
+  document.getElementById("presets-title").textContent=`Horários em ${si.city}`;
+  const list=document.getElementById("presets-list");list.innerHTML="";
+  PRESETS.forEach((p,i)=>{
+    const t=toTgt(p.h,p.m,srcTz,tgtTz);const ds=dayStr(p.h,p.m,srcTz,tgtTz);
+    const active=custom&&h===p.h&&m===p.m;const c=active?"#FF9F0A":null;
+    const row=document.createElement("div");row.className="preset-row";
+    row.innerHTML=`<div class="preset-left"><div class="preset-label" style="color:${c||"#636366"}">${p.label}</div><div class="preset-src" style="color:${c||"#8E8E93"}">${pad(p.h)}:${pad(p.m)}</div></div><div class="preset-right"><div class="preset-day">${ds!=="Hoje"?ds:""}</div><div class="preset-tgt" style="color:${c||"#fff"}">${pad(t.h)}:${pad(t.m)}</div></div>`;
+    row.onclick=()=>{custom={h:p.h,m:p.m};stopLive();render();};list.appendChild(row);
+    if(i<PRESETS.length-1){const s=document.createElement("div");s.className="sep";s.style.margin="0 20px";list.appendChild(s);}
+  });
+}
+
+function initSlider(w,max){
+  const track=document.getElementById(`slider-${w}`);
+  function upd(x){const r=track.getBoundingClientRect();const v=Math.round(Math.max(0,Math.min(1,(x-r.left)/r.width))*max);const c=cur();custom=w==="h"?{h:v,m:c.m}:{h:c.h,m:v};stopLive();render();}
+  function mv(e){upd(e.touches?e.touches[0].clientX:e.clientX);}
+  function up(){window.removeEventListener("mousemove",mv);window.removeEventListener("mouseup",up);window.removeEventListener("touchmove",mv);window.removeEventListener("touchend",up);}
+  track.addEventListener("mousedown",e=>{e.preventDefault();upd(e.clientX);window.addEventListener("mousemove",mv);window.addEventListener("mouseup",up);});
+  track.addEventListener("touchstart",e=>{e.preventDefault();upd(e.touches[0].clientX);window.addEventListener("touchmove",mv,{passive:false});window.addEventListener("touchend",up);},{passive:false});
+}
+
+function startLive(){stopLive();liveTimer=setInterval(()=>{if(!custom)render();},1000);}
+function stopLive(){clearInterval(liveTimer);liveTimer=null;}
+function openSheet(t){sheetTarget=t;document.getElementById("sheet-search").value="";renderList("");document.getElementById("sheet").classList.add("open");setTimeout(()=>document.getElementById("sheet-search").focus(),100);}
+function closeSheet(){document.getElementById("sheet").classList.remove("open");}
+function renderList(q){
+  const cur2=sheetTarget==="src"?srcTz:tgtTz;
+  const f=TZ.filter(t=>t.city.toLowerCase().includes(q.toLowerCase())||t.label.toLowerCase().includes(q.toLowerCase()));
+  const list=document.getElementById("sheet-list");list.innerHTML="";
+  f.forEach(t=>{const item=document.createElement("div");item.className="sheet-item";item.innerHTML=`<div><div class="sheet-item-city">${t.city}</div><div class="sheet-item-label">${t.label}</div></div>${t.tz===cur2?'<div class="sheet-dot"></div>':'<div style="width:8px"></div>'}`;item.onclick=()=>{if(sheetTarget==="src")srcTz=t.tz;else tgtTz=t.tz;closeSheet();render();};list.appendChild(item);});
+}
+
+document.getElementById("src-btn").onclick=()=>openSheet("src");
+document.getElementById("tgt-btn").onclick=()=>openSheet("tgt");
+document.getElementById("sheet-cancel").onclick=closeSheet;
+document.getElementById("sheet-search").addEventListener("input",e=>renderList(e.target.value));
+initSlider("h",23);initSlider("m",59);
+render();startLive();
+</script>
+</body>
+</html>
